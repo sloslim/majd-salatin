@@ -3780,9 +3780,27 @@
     if (typeof s.shields8h !== 'number') s.shields8h = 2;
     if (typeof s.shields24h !== 'number') s.shields24h = 1;
     if (typeof s.heroShards !== 'number') s.heroShards = 35;
+    if (!Array.isArray(s.adminReleasedHeroes)) s.adminReleasedHeroes = [];
+    if (!s.heroes) s.heroes = {};
+    const _isRel = (hid) => {
+      const hd = HERO_DEFS[hid];
+      if (!hd) return false;
+      if (hd.rarity === 'S') return true;
+      if (s.adminReleasedHeroes.includes(hid)) return true;
+      if (s.heroes[hid]?.adminGranted) return true;
+      return false;
+    };
+    Object.keys(HERO_DEFS).forEach(hid => {
+      if (!s.heroes[hid]) s.heroes[hid] = { owned: HERO_DEFS[hid].rarity === 'S', lv: 1, xp: 0 };
+      if (HERO_DEFS[hid].rarity === 'S') s.heroes[hid].owned = true;
+      else if (!_isRel(hid)) s.heroes[hid].owned = false;
+    });
+    if (s.activeHero && (!HERO_DEFS[s.activeHero] || !s.heroes[s.activeHero]?.owned)) {
+      s.activeHero = 'saad';
+    }
     if (!s.heroXpBooks) s.heroXpBooks = { '1k': 25, '3k': 15, '5k': 10, '10k': 6, '30k': 3, '50k': 2 };
-    if (!Array.isArray(s.wallHeroes)) s.wallHeroes = [s.activeHero || 'salah'];
-    if (!Array.isArray(s.marchHeroes)) s.marchHeroes = [s.activeHero || 'salah'];
+    if (!Array.isArray(s.wallHeroes)) s.wallHeroes = [s.activeHero || 'saad'];
+    if (!Array.isArray(s.marchHeroes)) s.marchHeroes = [s.activeHero || 'saad'];
     if (typeof s.dailyEventClaimed !== 'number') s.dailyEventClaimed = 0;
     if (!Array.isArray(s.formations) || s.formations.length < 4) {
       s.formations = [0, 1, 2, 3].map(i => (Array.isArray(s.formations) && s.formations[i]) ? s.formations[i] : { name: `تشكيلة ${i + 1}`, heroes: [], troops: { infantry: 0, archer: 0, cavalry: 0, siege: 0 }, saved: false });
@@ -4048,13 +4066,22 @@
       nextRallyId: 1,
       banners: [],
       activeHero: 'salah',
+      adminReleasedHeroes: [],
       heroes: {
-        salah:  { owned: true,  lv: 1, xp: 0 },
-        khalid: { owned: false, lv: 1, xp: 0 },
-        zainab: { owned: false, lv: 1, xp: 0 },
-        tariq:  { owned: false, lv: 1, xp: 0 },
-        salem:  { owned: true,  lv: 1, xp: 0 },
-        layla:  { owned: false, lv: 1, xp: 0 }
+        saad:     { owned: true, lv: 1, xp: 0 },
+        muthanna: { owned: true, lv: 1, xp: 0 },
+        haritha:  { owned: true, lv: 1, xp: 0 },
+        zaid:     { owned: true, lv: 1, xp: 0 },
+        salem:    { owned: true, lv: 1, xp: 0 },
+        rashed:   { owned: true, lv: 1, xp: 0 },
+        mazen:    { owned: true, lv: 1, xp: 0 },
+        nadeem:   { owned: true, lv: 1, xp: 0 },
+        badr:     { owned: true, lv: 1, xp: 0 },
+        zakaria:  { owned: true, lv: 1, xp: 0 },
+        salah:    { owned: false, lv: 1, xp: 0 },
+        khalid:   { owned: false, lv: 1, xp: 0 },
+        tariq:    { owned: false, lv: 1, xp: 0 },
+        layla:    { owned: false, lv: 1, xp: 0 }
       }
     };
   }
@@ -4679,6 +4706,7 @@
   // ============ SAVE / LOAD ============
   function saveGame() {
     try {
+      state._lastSavedAt = Date.now();
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     } catch (e) { /* ignore storage restrictions */ }
   }
@@ -5267,6 +5295,14 @@
     if (bDel) bDel.onclick = () => { closeModal(); toast('🗑️ تم إغلاق التقرير'); };
   }
   window.openBattleReportModal = openBattleReportModal;
+  function isHeroReleasedByAdmin(hid) {
+    const hd = HERO_DEFS[hid];
+    if (!hd) return false;
+    if (hd.rarity === 'S') return true;
+    const rel = Array.isArray(state.adminReleasedHeroes) ? state.adminReleasedHeroes : [];
+    return rel.includes(hid) || !!(state.heroes && state.heroes[hid] && state.heroes[hid].adminGranted);
+  }
+  window.isHeroReleasedByAdmin = isHeroReleasedByAdmin;
 
 
   function hospitalizeLosses(lost) {
@@ -11666,9 +11702,9 @@
     if (currentRechargeTab === 'dev') {
       body = `
         <div class="bag-grid">
-          <div class="bag-item"><strong>🌾 حزمة الموارد الأساسية</strong><span style="font-size:0.65rem;color:#c7f5df;">+15,000 قمح · +15,000 خشب</span><button data-buy-pack="dev1" class="btn-gold">شحن الحزمة</button></div>
-          <div class="bag-item"><strong>${IRON_ICON_SVG} حزمة الحديد والفضة</strong><span style="font-size:0.65rem;color:#c7f5df;">+10,000 حديد · +6,000 فضة</span><button data-buy-pack="dev2" class="btn-gold">شحن الحزمة</button></div>
-          <div class="bag-item"><strong>🏰 حزمة التطوير الشاملة</strong><span style="font-size:0.65rem;color:#c7f5df;">+40,000 من كل مورد + 5 تسريع بناء</span><button data-buy-pack="dev3" class="btn-gold">شحن الحزمة</button></div>
+          <div class="bag-item"><strong>🌾 حزمة الموارد الأساسية</strong><span style="font-size:0.65rem;color:#c7f5df;">+15,000 قمح · +15,000 خشب</span><button data-buy-pack="dev1" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
+          <div class="bag-item"><strong>${IRON_ICON_SVG} حزمة الحديد والفضة</strong><span style="font-size:0.65rem;color:#c7f5df;">+10,000 حديد · +6,000 فضة</span><button data-buy-pack="dev2" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
+          <div class="bag-item"><strong>🏰 حزمة التطوير الشاملة</strong><span style="font-size:0.65rem;color:#c7f5df;">+40,000 من كل مورد + 5 تسريع بناء</span><button data-buy-pack="dev3" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
         </div>`;
     } else if (currentRechargeTab === 'xp') {
       body = `
@@ -11680,23 +11716,23 @@
     } else if (currentRechargeTab === 'vip') {
       body = `
         <div class="bag-grid">
-          <div class="bag-item"><strong>👑 حزمة VIP برونزية</strong><span style="font-size:0.65rem;color:#c7f5df;">+500 نقطة VIP</span><button data-buy-pack="vip1" class="btn-gold">شحن الحزمة</button></div>
-          <div class="bag-item"><strong>👑 حزمة VIP ذهبية</strong><span style="font-size:0.65rem;color:#c7f5df;">+2,000 نقطة VIP</span><button data-buy-pack="vip2" class="btn-gold">شحن الحزمة</button></div>
-          <div class="bag-item"><strong>👑 حزمة VIP سلطانية</strong><span style="font-size:0.65rem;color:#c7f5df;">+8,000 نقطة VIP</span><button data-buy-pack="vip3" class="btn-gold">شحن الحزمة</button></div>
+          <div class="bag-item"><strong>👑 حزمة VIP برونزية</strong><span style="font-size:0.65rem;color:#c7f5df;">+500 نقطة VIP</span><button data-buy-pack="vip1" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
+          <div class="bag-item"><strong>👑 حزمة VIP ذهبية</strong><span style="font-size:0.65rem;color:#c7f5df;">+2,000 نقطة VIP</span><button data-buy-pack="vip2" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
+          <div class="bag-item"><strong>👑 حزمة VIP سلطانية</strong><span style="font-size:0.65rem;color:#c7f5df;">+8,000 نقطة VIP</span><button data-buy-pack="vip3" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
         </div>`;
     } else if (currentRechargeTab === 'gold') {
       body = `
         <div class="bag-grid">
-          <div class="bag-item"><strong>💰 كيس الذهب</strong><span style="font-size:0.65rem;color:#c7f5df;">+5,000 ذهب</span><button data-buy-pack="g1" class="btn-gold">شحن الحزمة</button></div>
-          <div class="bag-item"><strong>💰 صندوق الذهب الملكي</strong><span style="font-size:0.65rem;color:#c7f5df;">+25,000 ذهب</span><button data-buy-pack="g2" class="btn-gold">شحن الحزمة</button></div>
-          <div class="bag-item"><strong>💰 خزنة السلطان</strong><span style="font-size:0.65rem;color:#c7f5df;">+120,000 ذهب</span><button data-buy-pack="g3" class="btn-gold">شحن الحزمة</button></div>
+          <div class="bag-item"><strong>💰 كيس الذهب</strong><span style="font-size:0.65rem;color:#c7f5df;">+5,000 ذهب</span><button data-buy-pack="g1" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
+          <div class="bag-item"><strong>💰 صندوق الذهب الملكي</strong><span style="font-size:0.65rem;color:#c7f5df;">+25,000 ذهب</span><button data-buy-pack="g2" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
+          <div class="bag-item"><strong>💰 خزنة السلطان</strong><span style="font-size:0.65rem;color:#c7f5df;">+120,000 ذهب</span><button data-buy-pack="g3" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
         </div>`;
     } else if (currentRechargeTab === 'speed') {
       body = `
         <div class="bag-grid">
-          <div class="bag-item"><strong>⚡ حزمة التساريع + VIP</strong><span style="font-size:0.65rem;color:#c7f5df;">+10 بناء · +10 مسيرة · +300 VIP</span><button data-buy-pack="spd2" class="btn-gold">شحن الحزمة</button></div>
-          <div class="bag-item"><strong>🚀 حزمة الحرب الشاملة</strong><span style="font-size:0.65rem;color:#c7f5df;">+25 بناء · +25 مسيرة · +1,000 VIP</span><button data-buy-pack="spd4" class="btn-gold">شحن الحزمة</button></div>
-          <div class="bag-item"><strong>🧩 حزمة قطع الأبطال</strong><span style="font-size:0.65rem;color:#c7f5df;">+30 قطعة بطل + 5 تسريع بناء</span><button data-buy-pack="sh3" class="btn-gold">شحن الحزمة</button></div>
+          <div class="bag-item"><strong>⚡ حزمة التساريع + VIP</strong><span style="font-size:0.65rem;color:#c7f5df;">+10 بناء · +10 مسيرة · +300 VIP</span><button data-buy-pack="spd2" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
+          <div class="bag-item"><strong>🚀 حزمة الحرب الشاملة</strong><span style="font-size:0.65rem;color:#c7f5df;">+25 بناء · +25 مسيرة · +1,000 VIP</span><button data-buy-pack="spd4" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
+          <div class="bag-item"><strong>🧩 حزمة قطع الأبطال</strong><span style="font-size:0.65rem;color:#c7f5df;">+30 قطعة بطل + 5 تسريع بناء</span><button data-buy-pack="sh3" class="btn-dark" style="opacity:0.65;" disabled>🔒 مغلق (الإدارة فقط)</button></div>
         </div>`;
     } else if (currentRechargeTab === 'heroes') {
       const hCats = [
@@ -11708,24 +11744,28 @@
       const catBar = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;">` +
         hCats.map(c => `<button type="button" data-rhcat="${c.id}" class="${currentRechargeHeroCat === c.id ? 'btn-gold' : 'btn-dark'}" style="padding:5px 2px;font-size:0.66rem;border-radius:7px;">${c.lbl}</button>`).join('') +
         `</div>`;
-      const paid = Object.entries(HERO_DEFS).filter(([, d]) => getHeroUsdPrice(d) > 0 && (d.cat || 'infantry') === currentRechargeHeroCat);
+      const paid = Object.entries(HERO_DEFS).filter(([, d]) => (d.cat || 'infantry') === currentRechargeHeroCat);
       body = catBar + `<div class="bag-grid">` + paid.map(([id, d]) => {
         const owned = !!state.heroes[id]?.owned;
+        const released = isHeroReleasedByAdmin(id);
+        const btnCls = owned ? 'btn-emerald' : (released ? 'btn-gold' : 'btn-dark');
+        const btnTxt = owned ? (d.rarity === 'S' ? '✓ مجاني (مفتوح)' : '✓ مملوك') : (released ? '🔓 استلام البطل' : '🔒 مغلق (الإدارة فقط)');
+        const disAttr = (owned || !released) ? 'disabled' : '';
         return `
-          <div class="bag-item">
+          <div class="bag-item" style="${(!owned && !released) ? 'opacity:0.72;' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <strong style="color:${d.rColor};font-size:0.78rem;">${d.rarity} · ${d.name}</strong>
             </div>
             <div style="font-size:0.62rem;color:#c7f5df;">${d.role}</div>
-            <button data-buy-hero="${id}" class="${owned ? 'btn-emerald' : 'btn-gold'}" style="padding:4px 8px;font-size:0.7rem;" ${owned ? 'disabled' : ''}>
-              ${owned ? '✓ مملوك' : 'شحن البطل'}
+            <button data-buy-hero="${id}" class="${btnCls}" style="padding:4px 8px;font-size:0.7rem;" ${disAttr}>
+              ${btnTxt}
             </button>
           </div>`;
       }).join('') + `</div>`;
     }
 
     openModal('recharge', '💳 مركز الشحن', `
-      <div style="font-size:0.66rem;color:#ffe6a1;text-align:center;margin-bottom:6px;">(محاكاة داخل اللعبة بدون دفع مالي حقيقي · قطع الأبطال: ${fmt(state.heroShards || 0)})</div>
+      <div style="font-size:0.66rem;color:#ffe6a1;text-align:center;margin-bottom:6px;">الحزم مغلقة وتُرسل من الإدارة فقط · أبطال S مجانيين للجميع · قطع الأبطال: ${fmt(state.heroShards || 0)}</div>
       <div class="mail-tabs" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:8px;">
         ${tabs.map(t => `<button class="mail-tab ${currentRechargeTab === t.id ? 'active' : ''}" data-rtab="${t.id}" style="font-size:0.66rem;padding:5px 3px;">${t.lbl}</button>`).join('')}
       </div>
@@ -11765,6 +11805,7 @@
     modalBody.querySelectorAll('[data-buy-pack]').forEach(b => {
       b.onclick = () => {
         const p = b.dataset.buyPack;
+        if (['dev1','dev2','dev3','vip1','vip2','vip3','g1','g2','g3','spd2','spd4','sh3'].includes(p)) { toast('🔒 الحزم مغلقة — تُرسل من الإدارة فقط!'); return; }
         if (p === 'dev1') { state.res.food += 15000; state.res.wood += 15000; }
         if (p === 'dev2') { state.res.stone += 10000; state.res.silver += 6000; }
         if (p === 'dev3') { ['food','wood','stone','silver','gold'].forEach(r => state.res[r] += 40000); state.buildSpeedups = (state.buildSpeedups || 0) + 5; }
@@ -12048,16 +12089,25 @@
                 <strong>${isScoutRep(r) ? '🔍' : '⚔️'} ${r.title}</strong>
                 <span class="tag ${r.win ? 'tag-win' : 'tag-lose'}">${scoutBadge}</span>
               </div>
-              ${r.details ? `<div style="font-size:0.76rem;margin-top:5px;color:#e6f5ff;line-height:1.45;">${r.details}</div>` : ''}
+              ${typeof r.details === 'string' ? `<div style="font-size:0.76rem;margin-top:5px;color:#e6f5ff;line-height:1.45;">${r.details}</div>` : (r.details && typeof r.details === 'object' ? `<div style="font-size:0.74rem;margin-top:5px;color:#ffe6a8;line-height:1.4;">${r.details.attName || 'المهاجم'} ⚔️ ${r.details.defName || 'المدافع'}${r.details.ts ? ' · ' + r.details.ts : ''}</div>` : '')}
               ${lootStr ? `<div style="font-size:0.78rem;margin-top:5px;color:var(--gold-bright);">الغنائم: ${lootStr}</div>` : ''}
               ${lossStr ? `<div style="font-size:0.76rem;margin-top:3px;color:#ffb3ab;">خسائرك: ${lossStr}</div>` : ''}
               ${enLossStr ? `<div style="font-size:0.76rem;margin-top:2px;color:#ffd29a;">خسائر العدو: ${enLossStr}</div>` : ''}
               ${woundStr ? `<div style="font-size:0.76rem;margin-top:2px;color:#8ff5cd;">أُرسل للمخيم الطبي: ${woundStr}</div>` : ''}
+              ${(r.details && typeof r.details === 'object') ? `<button type="button" data-open-brep="${r.id}" class="btn-gold" style="margin-top:7px;width:100%;padding:6px;font-size:0.74rem;">📜 عرض التقرير التفصيلي</button>` : ''}
             </div>`;
         }).join('');
     openModal('reports', '📜 البريد والتقارير', tabsHtml + bodyHtml);
     document.querySelectorAll('[data-mfilter]').forEach(t => {
       t.onclick = () => openReportsModal(t.dataset.mfilter);
+    });
+    modalBody.querySelectorAll('[data-open-brep]').forEach(btn => {
+      btn.onclick = () => {
+        const rid = Number(btn.dataset.openBrep);
+        const rep = (state.reports || []).find(x => x.id === rid);
+        if (rep && rep.details && typeof rep.details === 'object') openBattleReportModal(rep);
+        else toast('❌ تعذر فتح تفاصيل التقرير');
+      };
     });
   }
 
@@ -12691,6 +12741,14 @@
           if (typeof srv.devEventEnd === 'number' && srv.devEventEnd > Date.now()) {
             state.devEventEnd = srv.devEventEnd;
           }
+          if (Array.isArray(srv.releasedHeroes)) {
+            state.adminReleasedHeroes = srv.releasedHeroes.filter(hid => HERO_DEFS[hid]);
+            Object.keys(HERO_DEFS).forEach(hid => {
+              if (!state.heroes[hid]) state.heroes[hid] = { owned: HERO_DEFS[hid].rarity === 'S', lv: 1, xp: 0 };
+              if (HERO_DEFS[hid].rarity === 'S') state.heroes[hid].owned = true;
+              else if (!state.adminReleasedHeroes.includes(hid) && !state.heroes[hid].adminGranted) state.heroes[hid].owned = false;
+            });
+          }
           if (srv.announcement && srv.announcement !== lastSeenAnnounce) {
             lastSeenAnnounce = srv.announcement;
             toast(`📢 إدارة السيرفر: ${srv.announcement}`);
@@ -12712,7 +12770,58 @@
       // Fail silently when offline
     }
   }
+  let _lastCloudSaveAt = 0;
+  let _cloudRestoreChecked = false;
+  async function saveCloudBackup(force) {
+    const cfg = getOnlineCfg();
+    if (!cfg.dbUrl) return;
+    const now = Date.now();
+    if (!force && (now - _lastCloudSaveAt) < 18000) return;
+    _lastCloudSaveAt = now;
+    try {
+      const pid = getMyPlayerId();
+      saveGame();
+      await fetch(`${cfg.dbUrl}/saves/${pid}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ savedAt: state._lastSavedAt || now, state }),
+        keepalive: !!force
+      });
+    } catch (e) { /* ignore offline */ }
+  }
+
+  async function restoreCloudSaveIfNeeded() {
+    if (_cloudRestoreChecked) return;
+    _cloudRestoreChecked = true;
+    const cfg = getOnlineCfg();
+    if (!cfg.dbUrl) return;
+    try {
+      const pid = getMyPlayerId();
+      const res = await fetch(`${cfg.dbUrl}/saves/${pid}.json`);
+      if (!res.ok) return;
+      const cloud = await res.json();
+      if (!cloud || !cloud.state || !cloud.state.buildings) return;
+      const localTs = Number(state._lastSavedAt || 0);
+      const cloudTs = Number(cloud.savedAt || cloud.state._lastSavedAt || 0);
+      if (cloudTs > localTs + 5000) {
+        Object.keys(state).forEach(k => delete state[k]);
+        Object.assign(state, cloud.state);
+        state._lastSavedAt = cloudTs;
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        if (typeof updateHUD === 'function') updateHUD();
+        if (typeof toast === 'function') toast('☁️ تم استعادة آخر تقدم محفوظ تلقائياً!');
+      }
+    } catch (e) { /* ignore offline */ }
+  }
+
+  setInterval(() => { saveGame(); saveCloudBackup(false); }, 10000);
   setInterval(syncOnlineTick, 6500);
+  setTimeout(async () => { await restoreCloudSaveIfNeeded(); syncOnlineTick(); }, 1800);
+  window.addEventListener('beforeunload', () => { saveGame(); saveCloudBackup(true); });
+  window.addEventListener('pagehide', () => { saveGame(); saveCloudBackup(true); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { saveGame(); saveCloudBackup(true); }
+  });
 
   function applyAdminGiftPayload(g) {
     const ld = ensureLordState();
@@ -12823,7 +12932,21 @@
         <div style="margin-top:4px;max-height:110px;overflow-y:auto;">${playersHtml}</div>
       </div>
 
-      <div class="card" style="display:flex;gap:6px;align-items:center;">
+            <div class="card" style="border-color:#ff9e66;display:flex;flex-direction:column;gap:6px;">
+        <strong style="color:#ffd29d;font-size:0.8rem;">🪖 إدارة الأبطال (SS / SSS — الإدارة فقط)</strong>
+        <select id="adm-hero-sel" style="padding:6px;border-radius:6px;background:#16100a;color:#fff2cc;border:1px solid #8e6c36;font-size:0.74rem;">
+          ${Object.entries(HERO_DEFS).filter(([,d]) => d.rarity !== 'S').map(([hid, d]) => {
+            const rel = (state.adminReleasedHeroes || []).includes(hid);
+            return `<option value="${hid}">${rel ? '🟢' : '🔒'} ${d.rarity} · ${d.name}</option>`;
+          }).join('')}
+        </select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+          <button id="adm-hero-release" class="btn-emerald" style="font-size:0.72rem;padding:6px;">🔓 إطلاق للجميع</button>
+          <button id="adm-hero-lock" class="btn-crimson" style="font-size:0.72rem;padding:6px;">🔒 قفل البطل</button>
+        </div>
+        <button id="adm-hero-grant" class="btn-gold" style="font-size:0.72rem;padding:6px;">🎁 إرسال البطل للهدف المحدد فوق</button>
+      </div>
+<div class="card" style="display:flex;gap:6px;align-items:center;">
         <input id="adm-new-pin" type="password" inputmode="numeric" placeholder="رقم سري جديد للأدمن" style="flex:1;padding:6px;border-radius:6px;background:#140e08;border:1px solid #8e6c36;color:#fff;font-size:0.72rem;">
         <button id="adm-save-pin" class="btn-dark" style="padding:6px 10px;font-size:0.7rem;">تغيير</button>
       </div>
@@ -12888,6 +13011,49 @@
       await sendSrvPatch({ announcement: msg });
       lastSeenAnnounce = msg;
       toast(`📢 تم نشر الإعلان: ${msg}`);
+    };
+    const _admRelBtn = document.getElementById('adm-hero-release');
+    if (_admRelBtn) _admRelBtn.onclick = async () => {
+      const hid = document.getElementById('adm-hero-sel').value;
+      if (!hid || !HERO_DEFS[hid]) return;
+      if (!Array.isArray(state.adminReleasedHeroes)) state.adminReleasedHeroes = [];
+      if (!state.adminReleasedHeroes.includes(hid)) state.adminReleasedHeroes.push(hid);
+      if (state.heroes[hid]) state.heroes[hid].owned = true;
+      const c2 = getOnlineCfg();
+      if (c2.dbUrl) {
+        try { await fetch(`${c2.dbUrl}/server/releasedHeroes.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state.adminReleasedHeroes) }); } catch (e) {}
+      }
+      saveGame();
+      toast(`🔓 تم إطلاق البطل ${HERO_DEFS[hid].name} لجميع اللاعبين!`);
+      openAdminPanelModal();
+    };
+    const _admLockBtn = document.getElementById('adm-hero-lock');
+    if (_admLockBtn) _admLockBtn.onclick = async () => {
+      const hid = document.getElementById('adm-hero-sel').value;
+      if (!hid || !HERO_DEFS[hid]) return;
+      state.adminReleasedHeroes = (state.adminReleasedHeroes || []).filter(x => x !== hid);
+      if (state.heroes[hid] && !state.heroes[hid].adminGranted) state.heroes[hid].owned = false;
+      const c2 = getOnlineCfg();
+      if (c2.dbUrl) {
+        try { await fetch(`${c2.dbUrl}/server/releasedHeroes.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state.adminReleasedHeroes) }); } catch (e) {}
+      }
+      saveGame();
+      toast(`🔒 تم قفل البطل ${HERO_DEFS[hid].name}!`);
+      openAdminPanelModal();
+    };
+    const _admGrantBtn = document.getElementById('adm-hero-grant');
+    if (_admGrantBtn) _admGrantBtn.onclick = async () => {
+      const hid = document.getElementById('adm-hero-sel').value;
+      const tgt = document.getElementById('adm-target').value || 'me';
+      if (!hid || !HERO_DEFS[hid]) return;
+      const payload = { heroId: hid, sentAt: Date.now() };
+      if (tgt === 'me') { applyAdminGiftPayload(payload); return; }
+      const c2 = getOnlineCfg();
+      if (!c2.dbUrl) { toast('⚠️ اربط Firebase أولاً'); return; }
+      try {
+        await fetch(`${c2.dbUrl}/gifts/${tgt}.json`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        toast(`🎁 تم إرسال البطل ${HERO_DEFS[hid].name} إلى ${tgt === 'all' ? 'الجميع' : 'اللاعب'}!`);
+      } catch (e) { toast('❌ تعذر الإرسال'); }
     };
     document.getElementById('adm-save-pin').onclick = () => {
       const np = (document.getElementById('adm-new-pin').value || '').trim();
@@ -13038,11 +13204,19 @@
     positionTileMenu();
   });
 
-  // Splash Screen Init
+  // Splash Screen Init — Single persistent login per device (auto-enter saved castle)
   const savedState = loadGame();
   if (savedState) {
-    document.getElementById('btn-continue').style.display = 'block';
-    document.getElementById('player-name-input').value = savedState.name || 'السلطان صلاح';
+    state = savedState;
+    ensureLordState();
+    const _sp = document.getElementById('splash-screen');
+    if (_sp) _sp.classList.add('hidden');
+    const _btnNew = document.getElementById('btn-start-new');
+    if (_btnNew) _btnNew.style.display = 'none';
+    setTimeout(() => {
+      resizeCanvas();
+      updateHUD();
+    }, 60);
   }
 
   document.getElementById('btn-start-new').addEventListener('click', () => {
