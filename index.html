@@ -12873,13 +12873,7 @@
         <span>لديك: ${ownedCount} / ${allEntries.length}</span>
         <span style="color:#8ff5cd;">🧩 قطع الأبطال: ${fmt(state.heroShards || 0)}</span>
       </div>
-      <div class="quick-nav-strip" style="margin-bottom:6px;">
-        <button id="hq-lord" class="btn-gold" style="padding:3px 7px;font-size:0.66rem;">🤴 الأمير</button>
-        <button id="hq-army" class="btn-emerald" style="padding:3px 7px;font-size:0.66rem;">🛡️ الجيش</button>
-        <button id="hq-tech" class="btn-emerald" style="padding:3px 7px;font-size:0.66rem;">📜 الأبحاث</button>
-        <button id="hq-quests" class="btn-gold" style="padding:3px 7px;font-size:0.66rem;">🎯 المهام</button>
-        <button id="hq-market" class="btn-gold" style="padding:3px 7px;font-size:0.66rem;">⚖️ السوق</button>
-      </div>
+      
       <div class="hero-grid-3">${cards}</div>
     `);
 
@@ -12889,8 +12883,6 @@
     modalBody.querySelectorAll('[data-open-hero]').forEach(c => {
       c.onclick = () => { SFX.click(); openHeroDetailModal(c.dataset.openHero); };
     });
-    const hqMap = { 'hq-lord': openLordModal, 'hq-army': openArmyModal, 'hq-tech': openResearchModal, 'hq-quests': openQuestsModal, 'hq-market': openMarketModal };
-    Object.entries(hqMap).forEach(([k, fn]) => { const el = document.getElementById(k); if (el) el.onclick = fn; });
   }
 
   function openHeroDetailModal(id) {
