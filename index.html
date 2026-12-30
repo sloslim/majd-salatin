@@ -3101,7 +3101,7 @@
     </div>
     <button id="km-badge" title="العودة إلى قلعتك"><span class="km-ico">📍</span><span id="km-text" class="km-val">0 KM</span></button>
     <div id="world-bar">
-      <span id="world-coords" class="coord-pill">X: 500 | Y: 500</span>
+      <span id="world-coords" class="coord-pill" style="cursor:pointer;pointer-events:auto;" title="بحث عن إحداثيات أو معاينة مملكة أخرى">X: 500 | Y: 500 ✏️</span>
     </div>
     <div id="view-hint" style="display:none !important;"></div>
     <div id="march-spd-backdrop"></div>
@@ -3273,7 +3273,7 @@
     const s = targetState || state;
     if (!s.throneMeta) s.throneMeta = defaultThroneMeta();
     const m = s.throneMeta;
-    if (typeof m.forceOpen !== 'boolean') m.forceOpen = false;
+    m.forceOpen = false;
     if (typeof m.holdContinuousSec !== 'number') m.holdContinuousSec = 0;
     if (typeof m.holdTotalSec !== 'number') m.holdTotalSec = 0;
     if (typeof m.sultanCrowned !== 'boolean') m.sultanCrowned = false;
@@ -3305,7 +3305,7 @@
 
   function getPalaceWarStatusText() {
     const m = ensureThroneMeta();
-    if (m.forceOpen) return '🔥 حرب القصر مفتوحة الآن (وضع التجربة)';
+    if (m.forceOpen) return '🔥 حرب القصر مفتوحة الآن';
     const now = new Date();
     if (now.getDay() === 5 && now.getHours() >= 20 && now.getHours() < 22) {
       const end = new Date(now);
@@ -3884,7 +3884,8 @@
     if (!s.lord.skills || typeof s.lord.skills !== 'object') s.lord.skills = {};
     if (!s.lord.specTroop) s.lord.specTroop = 'inf';
     if (typeof syncLordSkillPoints === 'function' && typeof LORD_SKILL_DEFS !== 'undefined') syncLordSkillPoints(s);
-    if (typeof s.hasAlliance !== 'boolean') s.hasAlliance = Boolean(s.allianceTag && String(s.allianceTag).trim());
+    if (typeof s.hasAlliance !== 'boolean') s.hasAlliance = false;
+    if (!s.hasAlliance) { s.allianceTag = ''; if (s.allianceMeta) s.allianceMeta.fullName = ''; }
     if (typeof s.shieldEndTime !== 'number') s.shieldEndTime = 0;
     if (typeof s.shields8h !== 'number') s.shields8h = 2;
     if (typeof s.shields24h !== 'number') s.shields24h = 1;
@@ -5247,13 +5248,13 @@
   function saveGame() {
     try {
       state._lastSavedAt = Date.now();
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      localStorage.setItem(getServerSaveKey(), JSON.stringify(state));
     } catch (e) { /* ignore storage restrictions */ }
   }
 
   function loadGame() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(getServerSaveKey());
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (parsed && parsed.buildings && parsed.res && parsed.nodes) {
@@ -8152,12 +8153,63 @@
           ctx.textBaseline = 'middle';
           ctx.fillText(`م${n.lv}`, n.x, bTop + 7.5);
         }
+      } else if (n.type === 'resource') {
+        // Cohesive royal kingdom resource tile
+        const rPal = {
+          food:   { base: '#4c6d27', rim: '#e9c85e', glow: 'rgba(233,200,94,0.38)', bg: '#263811' },
+          wood:   { base: '#2c5934', rim: '#b88d56', glow: 'rgba(130,210,120,0.30)', bg: '#162f1b' },
+          stone:  { base: '#3d4956', rim: '#9eb4c9', glow: 'rgba(160,185,210,0.32)', bg: '#1d252e' },
+          silver: { base: '#384c66', rim: '#dce8f5', glow: 'rgba(220,232,245,0.40)', bg: '#1b2636' },
+          gold:   { base: '#6b4c10', rim: '#ffd966', glow: 'rgba(255,217,102,0.48)', bg: '#302107' },
+        }[n.res] || { base: '#5a4320', rim: '#e6c366', glow: 'rgba(230,195,102,0.34)', bg: '#261a0a' };
+
+        // Soft ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+        ctx.beginPath(); ctx.ellipse(n.x, n.y + 10, 27, 11, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Outer glowing plinth ring
+        ctx.fillStyle = rPal.glow;
+        ctx.beginPath(); ctx.ellipse(n.x, n.y + 4, 29, 13.5, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Isometric royal base
+        drawDiamond(n.x, n.y + 4, 26, 12.5, rPal.base, rPal.rim, 1.8);
+
+        // Centered circular medallion
+        ctx.fillStyle = rPal.bg;
+        ctx.beginPath(); ctx.arc(n.x, n.y - 6, 16.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = rPal.rim;
+        ctx.lineWidth = 1.9;
+        ctx.stroke();
+
+        // Crisp inner subtle ring
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.arc(n.x, n.y - 6, 13.5, 0, Math.PI * 2); ctx.stroke();
+
+        // Resource emblem icon
+        ctx.font = '18px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(n.icon || '🌾', n.x, n.y - 5.5);
+
+        // Corner level badge
+        const bx = n.x + 14, by = n.y - 19;
+        ctx.fillStyle = '#181108';
+        ctx.beginPath(); ctx.roundRect(bx - 10, by - 6.5, 20, 13, 5); ctx.fill();
+        ctx.strokeStyle = rPal.rim;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#fff2c2';
+        ctx.font = 'bold 8.5px "Cairo", Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`م${n.lv || 1}`, bx, by + 0.5);
       } else {
-        // Resource mine / bandit camp mini-plinth
+        // Bandit camp / monster mini-plinth
         ctx.fillStyle = 'rgba(42, 22, 6, 0.28)';
         ctx.beginPath(); ctx.ellipse(n.x + 2, n.y + 8, 28, 13, 0, 0, Math.PI * 2); ctx.fill();
-        drawDiamond(n.x, n.y + 3, 28, 14, isBanditDown ? 'rgba(80,68,54,0.65)' : n.type === 'resource' ? '#e5c994' : '#c69a68', n.type === 'resource' ? '#f4cf72' : '#c94c38', 2);
-        ctx.font = '24px Arial';
+        drawDiamond(n.x, n.y + 3, 28, 14, isBanditDown ? 'rgba(80,68,54,0.65)' : '#7d3a2c', isBanditDown ? '#7a6d5a' : '#d9694f', 2);
+        ctx.font = '22px Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(isBanditDown ? '💨' : n.icon, n.x, n.y - 4);
@@ -8304,7 +8356,7 @@
       clampCityCamera();
     }
     positionRadialMenu();
-    positionTileMenu();
+    if (dragMoved) closeTileMenu();
     if (viewMode === 'world') updateWorldBar();
   });
 
@@ -8706,6 +8758,112 @@
     updateWorldBar();
   }
 
+
+  // ===== COORDINATE & KINGDOM SEARCH (معاينة أي مملكة بدون نقل القلعة) =====
+  async function openCoordSearchModal() {
+    const cfg = getOnlineCfg();
+    const curSrvId = getActiveServerId();
+    const curCc = worldToCoord(-cam.world.x, -cam.world.y);
+    let servers = [{ id: 's1', num: 1, name: 'سيرفر 1 — المجد' }];
+    try {
+      if (cfg && cfg.dbUrl) {
+        const r = await fetch(`${cfg.dbUrl}/servers_meta.json`);
+        if (r.ok) {
+          const data = await r.json();
+          if (data && typeof data === 'object') {
+            Object.values(data).forEach(sv => {
+              if (sv && sv.id && sv.id !== 's1' && !servers.some(x => x.id === sv.id)) {
+                servers.push({ id: sv.id, num: servers.length + 1, name: sv.name || sv.id });
+              }
+            });
+          }
+        }
+      }
+    } catch (e) {}
+
+    const curSrvObj = servers.find(s => s.id === curSrvId) || servers[0];
+    const srvOpts = servers.map(s => `<option value="${s.id}" ${s.id === curSrvId ? 'selected' : ''}>${s.num} — ${s.name}${s.id === curSrvId ? ' (مملكتك)' : ''}</option>`).join('');
+
+    openModal('coord_search', 'بحث', `
+      <div style="display:flex;flex-direction:column;gap:12px;padding:6px 4px;text-align:center;">
+        <div style="font-size:0.9rem;font-weight:900;color:#fff4d4;">أدخل الإحداثيات</div>
+
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
+          <span style="font-size:0.82rem;font-weight:800;color:#e6d4a8;min-width:66px;text-align:right;">المملكة :</span>
+          <select id="cs-kingdom" style="flex:1;max-width:210px;padding:8px 12px;border-radius:10px;background:#efe4c6;color:#2c1d07;border:1.8px solid #c9a14b;font-weight:900;font-size:0.78rem;text-align:center;font-family:inherit;">
+            ${srvOpts}
+          </select>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-size:0.82rem;font-weight:900;color:#e6d4a8;">X:</span>
+            <input id="cs-x" type="number" value="${curCc.x}" style="width:100%;padding:8px 6px;border-radius:10px;background:#efe4c6;color:#2c1d07;border:1.8px solid #c9a14b;font-weight:900;font-size:0.86rem;text-align:center;">
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-size:0.82rem;font-weight:900;color:#e6d4a8;">Y:</span>
+            <input id="cs-y" type="number" value="${curCc.y}" style="width:100%;padding:8px 6px;border-radius:10px;background:#efe4c6;color:#2c1d07;border:1.8px solid #c9a14b;font-weight:900;font-size:0.86rem;text-align:center;">
+          </div>
+        </div>
+
+        <button type="button" id="cs-go-btn" class="btn-emerald" style="width:72%;margin:2px auto 0;padding:10px 18px;border-radius:99px;font-size:0.9rem;font-weight:900;border:1.8px solid #8ff5cd;">ذهاب</button>
+        <div style="font-size:0.64rem;color:#c9b58d;">يمكنك اختيار أي مملكة أخرى لمعاينتها والاطلاع على لاعبيها وقلاعها بدون نقل قلعتك.</div>
+      </div>
+    `);
+
+    const goBtn = document.getElementById('cs-go-btn');
+    if (goBtn) goBtn.onclick = async () => {
+      const targetSrvId = document.getElementById('cs-kingdom').value || curSrvId;
+      const tx = Number(document.getElementById('cs-x').value);
+      const ty = Number(document.getElementById('cs-y').value);
+      if (targetSrvId === curSrvId) {
+        // Go straight to coordinates on player's own map
+        const wx = (isNaN(tx) ? curCc.x : tx) * 4 - 2000;
+        const wy = (isNaN(ty) ? curCc.y : ty) * 4 - 2000;
+        if (typeof switchView === 'function') switchView('world');
+        cam.world.x = -Math.max(-3550, Math.min(3550, wx));
+        cam.world.y = -Math.max(-2350, Math.min(2350, wy));
+        if (typeof clampWorldCamera === 'function') clampWorldCamera();
+        updateWorldBar();
+        closeModal();
+        toast(`📍 تم الانتقال إلى الإحداثيات X: ${isNaN(tx) ? curCc.x : tx} | Y: ${isNaN(ty) ? curCc.y : ty}`);
+      } else {
+        // Read-only preview of another Kingdom (NO relocation!)
+        const srvObj = servers.find(s => s.id === targetSrvId) || { id: targetSrvId, name: targetSrvId };
+        const baseUrl = targetSrvId === 's1' ? cfg.dbUrl : `${cfg.dbUrl}/servers/${encodeURIComponent(targetSrvId)}`;
+        let players = [];
+        try {
+          const r = await fetch(`${baseUrl}/players.json`);
+          if (r.ok) {
+            const d = await r.json();
+            if (d && typeof d === 'object') players = Object.values(d).filter(Boolean);
+          }
+        } catch (e) {}
+        players.sort((a, b) => (Number(b.power) || 0) - (Number(a.power) || 0));
+        const rowsHtml = players.length
+          ? players.slice(0, 50).map((p, i) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background:rgba(24,18,11,0.95);border:1px solid rgba(201,161,75,0.3);margin-bottom:5px;">
+              <div style="min-width:0;">
+                <div style="font-size:0.74rem;font-weight:900;color:#ffe28a;">#${i+1} ${p.tag ? '[' + p.tag + '] ' : ''}${p.name || 'لورد'}</div>
+                <div style="font-size:0.62rem;color:#c9b58d;">قلعة م${p.palaceLv || p.lv || 1} · أمير م${p.lordLv || 1}</div>
+              </div>
+              <div style="font-size:0.7rem;font-weight:900;color:#8ff5cd;">⚔️ ${fmt(p.power || 0)}</div>
+            </div>`).join('')
+          : `<div class="card" style="text-align:center;color:var(--text-muted);padding:14px;">لا يوجد لاعبون ظاهرون في هذه المملكة حالياً.</div>`;
+
+        openModal('coord_preview', `👁️ معاينة ${srvObj.name}`, `
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            <div style="padding:6px 9px;border-radius:8px;background:rgba(46,125,85,0.2);border:1px solid #6be89c;font-size:0.66rem;color:#a8f7c8;text-align:center;">وضع المعاينة فقط — قلعتك لا تزال في مملكتك (${curSrvObj.name})</div>
+            <div>${rowsHtml}</div>
+            <button type="button" id="cs-back-btn" class="btn-gold btn-block" style="padding:7px;font-size:0.74rem;">↩️ العودة إلى البحث</button>
+          </div>
+        `);
+        const bb = document.getElementById('cs-back-btn');
+        if (bb) bb.onclick = () => openCoordSearchModal();
+      }
+    };
+  }
+
   function updateWorldBar() {
     const bar = document.getElementById('world-bar');
     if (!bar) return;
@@ -8713,7 +8871,8 @@
     const pNode = getPlayerNode();
     const cc = worldToCoord(-cam.world.x, -cam.world.y);
     const coordsEl = document.getElementById('world-coords');
-    if (coordsEl) coordsEl.textContent = `X: ${cc.x} | Y: ${cc.y}`;
+    if (coordsEl) coordsEl.textContent = `X: ${cc.x} | Y: ${cc.y} ✏️`;
+    if (coordsEl && !coordsEl._csBound) { coordsEl._csBound = true; coordsEl.addEventListener('click', () => openCoordSearchModal()); }
 
     const kmEl = document.getElementById('km-badge');
     const kmTxt = document.getElementById('km-text');
@@ -9464,6 +9623,7 @@
         } else if (act === 'recall') {
           recallGarrison('throne');
         } else if (act === 'rally_attack') {
+          if (!state.hasAlliance) { toast('⚠️ يجب أن تنضم لتحالف أو تنشئ تحالفاً لبدء حشد!'); return; }
           openRallyPrepModal('throne');
         } else if (act === 'view_troops') {
           const g = n.troops || {};
@@ -11398,7 +11558,7 @@
     const gsBtn = document.getElementById('lord-gearset-btn'); if (gsBtn) gsBtn.onclick = () => openForgeModal();
     const xpBtn = document.getElementById('lord-add-xp'); if (xpBtn) xpBtn.onclick = () => openRechargeModal('xp');
     const stBtn = document.getElementById('lord-add-stam'); if (stBtn) stBtn.onclick = () => toast('✊ الطاقة ممتلئة حالياً (100/100)');
-    const btRank = document.getElementById('lord-bt-rank'); if (btRank) btRank.onclick = () => openEventsModal('day', 'lords');
+    const btRank = document.getElementById('lord-bt-rank'); if (btRank) btRank.onclick = () => openRankingsModal('power');
     const btQ = document.getElementById('lord-bt-quests'); if (btQ) btQ.onclick = () => openQuestsModal();
     const btSk = document.getElementById('lord-bt-skills'); if (btSk) btSk.onclick = () => openLordSkillsModal();
     const btSet = document.getElementById('lord-bt-settings'); if (btSet) btSet.onclick = () => openSettingsModal();
@@ -11597,63 +11757,253 @@
 
   let currentBagTab = 'all';
   let currentBagItemId = 'sh8';
+
+  // ===== 5-TAB TOP-50 RANKINGS (قوة القتال / قوة القتل / الأمير / القلعة / التحالف) =====
+  let _activeRankTab = 'power';
+  async function openRankingsModal(tab) {
+    if (tab) _activeRankTab = tab;
+    const cfg = getOnlineCfg();
+    const myId = getMyPlayerId();
+    const myPower = getPlayerPower();
+    const myKills = Math.round(state.stats?.enemyKilled || state.stats?.kills || 0);
+    const myLordLv = state.lord?.lv || 1;
+    const myPalaceLv = state.buildings?.palace?.lv || 1;
+    const myTag = state.hasAlliance ? (state.allianceTag || '') : '';
+    const myEntry = {
+      id: myId,
+      name: state.lordName || state.name || 'الأمير',
+      tag: myTag,
+      power: myPower,
+      kills: myKills,
+      lordLv: myLordLv,
+      palaceLv: myPalaceLv,
+      lv: myPalaceLv,
+      allianceName: (state.hasAlliance && state.allianceMeta?.fullName) || myTag
+    };
+
+    let list = [myEntry];
+    let alliancesMap = {};
+    try {
+      if (cfg && cfg.dbUrl) {
+        const [pRes, aRes] = await Promise.all([
+          fetch(`${cfg.dbUrl}/players.json`),
+          fetch(`${cfg.dbUrl}/alliances.json`)
+        ]);
+        if (pRes.ok) {
+          const data = await pRes.json();
+          if (data && typeof data === 'object') {
+            const byId = new Map();
+            byId.set(myId, myEntry);
+            Object.values(data).forEach(pl => {
+              if (!pl || !pl.id) return;
+              if (pl.id === myId) return;
+              byId.set(pl.id, {
+                id: pl.id,
+                name: pl.name || 'لورد',
+                tag: pl.tag || '',
+                power: Number(pl.power) || 0,
+                kills: Number(pl.kills) || 0,
+                lordLv: Number(pl.lordLv) || 1,
+                palaceLv: Number(pl.palaceLv || pl.lv) || 1,
+                lv: Number(pl.palaceLv || pl.lv) || 1,
+              });
+            });
+            list = Array.from(byId.values());
+          }
+        }
+        if (aRes.ok) {
+          const ad = await aRes.json();
+          if (ad && typeof ad === 'object') alliancesMap = ad;
+        }
+      }
+    } catch (e) {}
+
+    const tabs = [
+      ['power',    '⚔️ قوة القتال'],
+      ['kills',    '💀 قوة القتل'],
+      ['lord',     '👑 الأمير'],
+      ['castle',   '🏰 القلعة'],
+      ['alliance', '⚜️ التحالف'],
+    ];
+    const tabsHtml = `
+      <div class="mail-tabs" style="margin-bottom:7px;">
+        ${tabs.map(([k, lbl]) => `<button type="button" class="mail-tab ${_activeRankTab === k ? 'active' : ''}" data-rank-tab="${k}" style="padding:5px 7px;font-size:0.62rem;">${lbl}</button>`).join('')}
+      </div>`;
+
+    let rows = [];
+    if (_activeRankTab === 'alliance') {
+      const grouped = new Map();
+      list.forEach(p => {
+        const tg = String(p.tag || '').trim();
+        if (!tg) return;
+        const g = grouped.get(tg) || {
+          tag: tg,
+          name: (alliancesMap[tg] && alliancesMap[tg].fullName) || tg,
+          members: 0,
+          power: 0,
+          isMine: tg === myTag && Boolean(myTag)
+        };
+        g.members++;
+        g.power += Number(p.power) || 0;
+        if (tg === myTag && myTag) g.isMine = true;
+        grouped.set(tg, g);
+      });
+      rows = Array.from(grouped.values()).sort((a, b) => b.power - a.power).slice(0, 50);
+    } else {
+      const sortFn = _activeRankTab === 'kills'
+        ? (a, b) => (b.kills - a.kills) || (b.power - a.power)
+        : _activeRankTab === 'lord'
+        ? (a, b) => (b.lordLv - a.lordLv) || (b.power - a.power)
+        : _activeRankTab === 'castle'
+        ? (a, b) => (b.palaceLv - a.palaceLv) || (b.power - a.power)
+        : (a, b) => b.power - a.power;
+      rows = [...list].sort(sortFn).slice(0, 50);
+    }
+
+    const medal = i => i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+    const bodyHtml = !rows.length
+      ? `<div class="card" style="text-align:center;color:var(--text-muted);padding:16px;">لا توجد بيانات في هذا التصنيف حالياً.</div>`
+      : rows.map((r, i) => {
+          const isMe = _activeRankTab === 'alliance' ? r.isMine : (r.id === myId);
+          const valText = _activeRankTab === 'alliance'
+            ? `⚔️ ${fmt(r.power)}`
+            : _activeRankTab === 'kills'
+            ? `💀 ${fmt(r.kills)}`
+            : _activeRankTab === 'lord'
+            ? `👑 م${r.lordLv}`
+            : _activeRankTab === 'castle'
+            ? `🏰 م${r.palaceLv}`
+            : `⚔️ ${fmt(r.power)}`;
+          const titleText = _activeRankTab === 'alliance'
+            ? `[${r.tag}] ${r.name}`
+            : `${r.tag ? '[' + r.tag + '] ' : ''}${r.name}`;
+          const subText = _activeRankTab === 'alliance'
+            ? `عدد الأعضاء: ${r.members}`
+            : `قلعة م${r.palaceLv} · أمير م${r.lordLv}`;
+          return `
+            <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;margin-bottom:5px;border-radius:9px;background:${isMe ? 'rgba(60,110,75,0.38)' : 'rgba(24,18,11,0.94)'};border:1px solid ${isMe ? '#6be89c' : (i < 3 ? '#e6c366' : 'rgba(201,161,75,0.26)')};">
+              <div style="min-width:30px;text-align:center;font-size:${i < 3 ? '1.1rem' : '0.74rem'};font-weight:900;color:${i < 3 ? '#ffe28a' : '#cbb68b'};">${medal(i)}</div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:0.74rem;font-weight:900;color:#fff4d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${titleText}${isMe ? ' (أنت)' : ''}</div>
+                <div style="font-size:0.6rem;color:#c9b58d;">${subText}</div>
+              </div>
+              <div style="font-size:0.74rem;font-weight:900;color:#ffe28a;white-space:nowrap;">${valText}</div>
+            </div>`;
+        }).join('');
+
+    openModal('rankings', '🏆 قائمة الترتيب (1 - 50)', `
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.64rem;color:#d8c39b;">
+          <span>يتم تحديث الترتيب مباشرة من السيرفر</span>
+          <button type="button" id="rank-back-lord" style="padding:3px 8px;border-radius:6px;background:#2e2418;border:1px solid #c9a14b;color:#ffe4a1;font-size:0.6rem;font-weight:800;cursor:pointer;">← الأمير</button>
+        </div>
+        ${tabsHtml}
+        <div>${bodyHtml}</div>
+      </div>
+    `);
+
+    modalBody.querySelectorAll('[data-rank-tab]').forEach(btn => {
+      btn.onclick = () => openRankingsModal(btn.dataset.rankTab);
+    });
+    const bk = document.getElementById('rank-back-lord');
+    if (bk) bk.onclick = () => openLordModal();
+  }
+
+  let _bagMode = 'my'; // 'my' (أغراضي) | 'shop' (المتجر)
+  let _bagSearch = '';
   function openBagModal(tab, selId) {
     if (tab) currentBagTab = tab;
+    if (!['all', 'res', 'war', 'gains'].includes(currentBagTab)) currentBagTab = 'all';
     if (selId) currentBagItemId = selId;
     const ld = ensureLordState();
     const xpBooksTotal = Object.values(state.heroXpBooks || {}).reduce((a, b) => a + (Number(b) || 0), 0);
-    const items = [
-      { id: 'sh8',     cat: 'shield',  name: 'درع حماية 8 ساعات',    count: state.shields8h || 0,       rarity: '#5cc8ff', desc: 'يحمي قلعتك من هجمات اللاعبين لمدة 8 ساعات كاملة.', actLabel: 'تفعيل الدرع', action: () => { if (activateCastleShield(8)) { saveGame(); openBagModal(); } } },
-      { id: 'sh24',    cat: 'shield',  name: 'درع حماية 24 ساعة',    count: state.shields24h || 0,      rarity: '#d9a946', desc: 'يحمي قلعتك من هجمات اللاعبين لمدة يوم كامل.',     actLabel: 'تفعيل الدرع', action: () => { if (activateCastleShield(24)) { saveGame(); openBagModal(); } } },
-      { id: 'tp',      cat: 'shield',  name: 'أداة نقل القلعة',      count: state.teleports || 0,       rarity: '#68e3a8', desc: 'تنقل قلعتك إلى موقع جديد على خريطة العالم.',       actLabel: 'الذهاب للخريطة', action: () => { closeModal(); setView('world'); toast('اضغط على موقع فارغ لنقل القلعة'); } },
-      { id: 'recall',  cat: 'shield',  name: 'أداة إرجاع الجيش',    count: state.recallTools || 0,     rarity: '#7fb5ff', desc: 'تسترجع جيشك المتمركز أو في المسيرة فوراً.',        actLabel: 'عرض المسيرات', action: () => { closeModal(); setView('world'); } },
-      { id: 'bspd',    cat: 'speed',   name: 'تسريع البناء',         count: state.buildSpeedups || 0,   rarity: '#f4cf72', desc: 'يسرّع وقت ترقية المباني داخل القلعة.',            actLabel: 'العودة للقلعة', action: () => { closeModal(); setView('city'); } },
-      { id: 'mspd',    cat: 'speed',   name: 'تسريع المسيرة',        count: state.marchSpeedups || 0,   rarity: '#ffae52', desc: 'يقلّص زمن وصول الجيش في خريطة العالم.',           actLabel: 'عرض الخريطة', action: () => { closeModal(); setView('world'); } },
-      { id: 'hspd',    cat: 'speed',   name: 'تسريع علاج 5 دقائق',   count: state.healSpeedups5m || 0,  rarity: '#5df0b8', desc: 'يُستخدم لعلاج المصابين بسرعة في المخيم الطبي.',    actLabel: 'فتح المستشفى', action: () => { closeModal(); openBuildingModal('hospital'); } },
-      { id: 'mats',    cat: 'dev',     name: 'مواد صياغة العتاد',    count: ld.materials || 0,          rarity: '#ff9e66', desc: 'تُستخدم لصياغة وترقية عتاد الأمير.',                actLabel: 'إغلاق', action: () => closeModal() },
-      { id: 'shards',  cat: 'dev',     name: 'قطع الأبطال',          count: state.heroShards || 0,      rarity: '#c48eff', desc: 'تُستخدم لترقية وكسر حواجز مستويات الأبطال.',       actLabel: 'فتح الأبطال', action: () => openHeroesModal() },
-      { id: 'xpb',     cat: 'dev',     name: 'كتب خبرة الأبطال',     count: xpBooksTotal,               rarity: '#5cc8ff', desc: 'تمنح نقاط خبرة فورية لرفع مستوى أبطالك.',          actLabel: 'تطوير الأبطال', action: () => openHeroesModal() },
-      { id: 'res_f',   cat: 'res',     name: 'القمح',                count: Math.floor(state.res.food || 0),   rarity: '#e9c86b', desc: 'المخزون الحالي المتاح خارج الحقيبة للتدريب والتطوير.', actLabel: 'إغلاق', action: () => closeModal() },
-      { id: 'res_w',   cat: 'res',     name: 'الخشب',                count: Math.floor(state.res.wood || 0),   rarity: '#c98e54', desc: 'المخزون الحالي المتاح خارج الحقيبة للبناء والأبحاث.',  actLabel: 'إغلاق', action: () => closeModal() },
-      { id: 'res_i',   cat: 'res',     name: 'الحديد',               count: Math.floor(state.res.stone || 0),  rarity: '#9fb4c7', desc: 'المخزون الحالي المتاح خارج الحقيبة للصناعة العسكرية.', actLabel: 'إغلاق', action: () => closeModal() },
-      { id: 'res_s',   cat: 'res',     name: 'الفضة',                count: Math.floor(state.res.silver || 0), rarity: '#d7e3ee', desc: 'المخزون الحالي المتاح خارج الحقيبة للتقنيات المتقدمة.', actLabel: 'إغلاق', action: () => closeModal() }
-    ];
-    const tabs = [
-      { id: 'all',    lbl: 'الكل' },
-      { id: 'res',    lbl: 'الموارد' },
-      { id: 'speed',  lbl: 'التسريعات' },
-      { id: 'shield', lbl: 'الحماية' },
-      { id: 'dev',    lbl: 'التطوير' }
-    ];
-    const shown = currentBagTab === 'all' ? items : items.filter(it => it.cat === currentBagTab);
-    let sel = shown.find(it => it.id === currentBagItemId) || shown[0] || items[0];
-    currentBagItemId = sel.id;
 
-    const tabsHtml = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px;">` +
-      tabs.map(t => `<button type="button" data-bag-tab="${t.id}" style="padding:6px 2px;font-size:0.68rem;font-weight:800;border-radius:7px;border:1px solid ${currentBagTab === t.id ? '#f4cf72' : 'rgba(217,169,70,0.28)'};background:${currentBagTab === t.id ? 'linear-gradient(180deg,#8c6422,#5a3c11)' : 'rgba(18,14,10,0.85)'};color:${currentBagTab === t.id ? '#fff2cc' : '#c9b38c'};cursor:pointer;">${t.lbl}</button>`).join('') +
-      `</div>`;
+    const myItems = [
+      // موارد
+      { id: 'res_food',  cat: 'res',   val: '5K',  name: 'صندوق قمح',         count: Math.max(0, Math.floor((state.res.food || 0) / 1000)),   rarity: '#a87c24', desc: 'استخدمه أو اجمع القمح من الخريطة لزيادة مخزونك.', icoKey: 'food' },
+      { id: 'res_wood',  cat: 'res',   val: '5K',  name: 'صندوق خشب',         count: Math.max(0, Math.floor((state.res.wood || 0) / 1000)),   rarity: '#a87c24', desc: 'يُستخدم في بناء وترقية مباني القلعة.', icoKey: 'wood' },
+      { id: 'res_iron',  cat: 'res',   val: '5K',  name: 'صندوق حديد',        count: Math.max(0, Math.floor((state.res.stone || 0) / 1000)),  rarity: '#2e6fa3', desc: 'معدن أساسي للترقيات والأسلحة.', icoKey: 'stone' },
+      { id: 'res_silv',  cat: 'res',   val: '5K',  name: 'صندوق فضة',         count: Math.max(0, Math.floor((state.res.silver || 0) / 1000)), rarity: '#733999', desc: 'يُستخدم في الأبحاث والتطويرات المتقدمة.', icoKey: 'silver' },
+      { id: 'res_gold',  cat: 'res',   val: '1K',  name: 'عملات ذهبية',       count: Math.max(0, Math.floor((state.res.gold || 0) / 100)),    rarity: '#d49d2a', desc: 'العملة الملكية للمزاد والمتجر والشراء.', icoKey: 'gold' },
+      // حرب
+      { id: 'sh8',       cat: 'war',   val: '8س',  name: 'درع حماية 8 ساعات', count: state.shields8h || 0,     rarity: '#2e6fa3', desc: 'يحمي قلعتك 8 ساعات (يُفك عند الهجوم أو التجسس على اللاعبين).', actLabel: '🛡️ تفعيل الدرع', action: () => { if (activateCastleShield(8)) { saveGame(); updateHUD(); openBagModal(currentBagTab, 'sh8'); } } },
+      { id: 'sh24',      cat: 'war',   val: '24س', name: 'درع حماية 24 ساعة', count: state.shields24h || 0,    rarity: '#733999', desc: 'يحمي قلعتك 24 ساعة كاملة من الهجمات.', actLabel: '🛡️ تفعيل الدرع', action: () => { if (activateCastleShield(24)) { saveGame(); updateHUD(); openBagModal(currentBagTab, 'sh24'); } } },
+      { id: 'tp',        cat: 'war',   val: 'نقل', name: 'أداة نقل القلعة',    count: state.teleports || 0,     rarity: '#2a7d5f', desc: 'تنقل قلعتك لأي مكان آمن خارج المنطقة السوداء.', actLabel: '📍 اختيار موقع', action: () => { closeModal(); teleportMode = true; switchView('world'); toast('اضغط على موقع فارغ خارج المنطقة السوداء لنقل القلعة'); } },
+      { id: 'recall',    cat: 'war',   val: 'سحب', name: 'إرجاع الجيش',       count: state.recallTools || 0,   rarity: '#2e6fa3', desc: 'تُعيد مسيرة جيشك فوراً إلى القلعة.', actLabel: '↩️ عرض المسيرات', action: () => { closeModal(); switchView('world'); } },
+      // مكاسب
+      { id: 'spd_b',     cat: 'gains', val: '30د', name: 'تسريع بناء',         count: state.buildSpeedups || 0, rarity: '#2a7d5f', desc: 'يسرّع ترقية المباني فوراً.', actLabel: '🔨 عرض المباني', action: () => { closeModal(); switchView('city'); } },
+      { id: 'spd_m',     cat: 'gains', val: '30د', name: 'تسريع مسيرة',        count: state.marchSpeedups || 0, rarity: '#2e6fa3', desc: 'يزيد سرعة وصول جيوشك على الخريطة.', actLabel: '🗺️ الخريطة', action: () => { closeModal(); switchView('world'); } },
+      { id: 'mats',      cat: 'gains', val: 'عتاد',name: 'مواد الصياغة',       count: ld.materials || 0,        rarity: '#a87c24', desc: 'تُستخدم لصناعة وترقية عتاد الأمير في الورشة.', actLabel: '🔨 ورشة العتاد', action: () => openForgeModal() },
+      { id: 'shards',    cat: 'gains', val: 'بطل', name: 'قطع الأبطال',        count: state.heroShards || 0,    rarity: '#733999', desc: 'لتجنيد وترقية نجوم الأبطال.', actLabel: '🪖 الأبطال', action: () => openHeroesModal() },
+      { id: 'xp_books',  cat: 'gains', val: 'EXP', name: 'كتب خبرة الأبطال',   count: xpBooksTotal,             rarity: '#2a7d5f', desc: 'ارفع بها مستوى أبطالك بسرعة.', actLabel: '🪖 الأبطال', action: () => openHeroesModal() },
+    ];
 
-    const gridHtml = `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:10px;">` +
-      shown.map(it => {
-        const active = it.id === sel.id;
-        return `<button type="button" data-bag-item="${it.id}" style="position:relative;aspect-ratio:1/1;border-radius:10px;border:2px solid ${active ? '#ffe285' : it.rarity + '77'};background:radial-gradient(circle at 50% 35%, rgba(255,220,130,0.16), rgba(14,10,7,0.96));display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;gap:1px;cursor:pointer;box-shadow:${active ? '0 0 12px rgba(244,207,114,0.6)' : 'inset 0 0 10px rgba(0,0,0,0.6)'};">
-          <div style="display:flex;align-items:center;justify-content:center;">${BAG_SVG_ICONS[it.id] || ''}</div>
-          <span style="font-size:0.5rem;font-weight:700;color:#efe0be;text-align:center;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.name.replace('أداة ','').replace('درع حماية ','درع ')}</span>
-          <span style="position:absolute;bottom:2px;left:3px;background:rgba(10,8,5,0.94);color:#ffe69a;font-size:0.56rem;font-weight:900;padding:0 4px;border-radius:4px;border:1px solid rgba(217,169,70,0.5);" dir="ltr">${fmt(it.count)}</span>
+    const shopItems = [
+      { id: 'buy_sh8',   cat: 'war',   val: '8س',  name: 'درع حماية 8 ساعات', count: 1, rarity: '#2e6fa3', price: 1000, desc: 'شراء فوري مقابل 1,000 ذهب.', actLabel: 'شراء 1,000💰', action: () => { if ((state.res.gold||0) < 1000) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 1000; state.shields8h = (state.shields8h||0)+1; saveGame(); updateHUD(); SFX.coin(); toast('✅ تم شراء درع 8 ساعات'); openBagModal(currentBagTab, 'buy_sh8'); } },
+      { id: 'buy_sh24',  cat: 'war',   val: '24س', name: 'درع حماية 24 ساعة', count: 1, rarity: '#733999', price: 2500, desc: 'شراء فوري مقابل 2,500 ذهب.', actLabel: 'شراء 2,500💰', action: () => { if ((state.res.gold||0) < 2500) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 2500; state.shields24h = (state.shields24h||0)+1; saveGame(); updateHUD(); SFX.coin(); toast('✅ تم شراء درع 24 ساعة'); openBagModal(currentBagTab, 'buy_sh24'); } },
+      { id: 'buy_tp',    cat: 'war',   val: 'نقل', name: 'أداة نقل القلعة',    count: 1, rarity: '#2a7d5f', price: 1000, desc: 'شراء فوري مقابل 1,000 ذهب.', actLabel: 'شراء 1,000💰', action: () => { if ((state.res.gold||0) < 1000) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 1000; state.teleports = (state.teleports||0)+1; saveGame(); updateHUD(); SFX.coin(); toast('✅ تم شراء أداة نقل القلعة'); openBagModal(currentBagTab, 'buy_tp'); } },
+      { id: 'buy_rc',    cat: 'war',   val: 'سحب', name: 'أداة إرجاع الجيش',   count: 1, rarity: '#2e6fa3', price: 200,  desc: 'شراء فوري مقابل 200 ذهب.',   actLabel: 'شراء 200💰',   action: () => { if ((state.res.gold||0) < 200) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 200; state.recallTools = (state.recallTools||0)+1; saveGame(); updateHUD(); SFX.coin(); toast('✅ تم شراء أداة إرجاع الجيش'); openBagModal(currentBagTab, 'buy_rc'); } },
+      { id: 'buy_sb',    cat: 'gains', val: '30د', name: 'تسريع بناء',         count: 1, rarity: '#2a7d5f', price: 400,  desc: 'شراء فوري مقابل 400 ذهب.',   actLabel: 'شراء 400💰',   action: () => { if ((state.res.gold||0) < 400) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 400; state.buildSpeedups = (state.buildSpeedups||0)+1; saveGame(); updateHUD(); SFX.coin(); toast('✅ تم شراء تسريع بناء'); openBagModal(currentBagTab, 'buy_sb'); } },
+      { id: 'buy_sm',    cat: 'gains', val: '30د', name: 'تسريع مسيرة',        count: 1, rarity: '#2e6fa3', price: 300,  desc: 'شراء فوري مقابل 300 ذهب.',   actLabel: 'شراء 300💰',   action: () => { if ((state.res.gold||0) < 300) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 300; state.marchSpeedups = (state.marchSpeedups||0)+1; saveGame(); updateHUD(); SFX.coin(); toast('✅ تم شراء تسريع مسيرة'); openBagModal(currentBagTab, 'buy_sm'); } },
+      { id: 'buy_food',  cat: 'res',   val: '5K',  name: '5,000 قمح',          count: 1, rarity: '#a87c24', price: 500,  desc: 'إضافة 5,000 قمح مباشرة.',    actLabel: 'شراء 500💰',   action: () => { if ((state.res.gold||0) < 500) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 500; state.res.food = (state.res.food||0)+5000; saveGame(); updateHUD(); SFX.coin(); toast('✅ تمت إضافة 5,000 قمح'); openBagModal(currentBagTab, 'buy_food'); } },
+      { id: 'buy_wood',  cat: 'res',   val: '5K',  name: '5,000 خشب',          count: 1, rarity: '#a87c24', price: 500,  desc: 'إضافة 5,000 خشب مباشرة.',    actLabel: 'شراء 500💰',   action: () => { if ((state.res.gold||0) < 500) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 500; state.res.wood = (state.res.wood||0)+5000; saveGame(); updateHUD(); SFX.coin(); toast('✅ تمت إضافة 5,000 خشب'); openBagModal(currentBagTab, 'buy_wood'); } },
+      { id: 'buy_iron',  cat: 'res',   val: '5K',  name: '5,000 حديد',         count: 1, rarity: '#2e6fa3', price: 650,  desc: 'إضافة 5,000 حديد مباشرة.',   actLabel: 'شراء 650💰',   action: () => { if ((state.res.gold||0) < 650) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 650; state.res.stone = (state.res.stone||0)+5000; saveGame(); updateHUD(); SFX.coin(); toast('✅ تمت إضافة 5,000 حديد'); openBagModal(currentBagTab, 'buy_iron'); } },
+      { id: 'buy_silv',  cat: 'res',   val: '5K',  name: '5,000 فضة',          count: 1, rarity: '#733999', price: 800,  desc: 'إضافة 5,000 فضة مباشرة.',    actLabel: 'شراء 800💰',   action: () => { if ((state.res.gold||0) < 800) { toast('❌ الذهب غير كافٍ'); return; } state.res.gold -= 800; state.res.silver = (state.res.silver||0)+5000; saveGame(); updateHUD(); SFX.coin(); toast('✅ تمت إضافة 5,000 فضة'); openBagModal(currentBagTab, 'buy_silv'); } },
+    ];
+
+    const pool = _bagMode === 'shop' ? shopItems : myItems;
+    const q = _bagSearch.trim();
+    const filtered = pool.filter(it => currentBagTab === 'all' || it.cat === currentBagTab);
+    const sel = filtered.find(it => it.id === currentBagItemId) || filtered[0] || null;
+    if (sel) currentBagItemId = sel.id;
+
+    const getSvg = (id) => {
+      if (typeof BAG_SVG_ICONS !== 'undefined') {
+        const clean = id.replace(/^buy_/, '');
+        if (BAG_SVG_ICONS[clean]) return BAG_SVG_ICONS[clean];
+        if (BAG_SVG_ICONS[id]) return BAG_SVG_ICONS[id];
+      }
+      const fall = { food:'🌾', wood:'🪵', stone:'⛏️', silver:'🥈', gold:'💰', sh8:'🛡️', sh24:'🛡️', tp:'🌍', rc:'↩️', recall:'↩️', sb:'⚡', spd_b:'⚡', sm:'💨', spd_m:'💨', mats:'⚒️', shards:'🧩', xp_books:'📖' };
+      const k = id.replace(/^buy_/, '').replace(/^res_/, '');
+      return `<span style="font-size:1.55rem;line-height:1;">${fall[k] || '🎁'}</span>`;
+    };
+
+    const gridHtml = filtered.length ? filtered.map(it => {
+      const isSel = sel && sel.id === it.id;
+      return `
+        <button type="button" data-bag-item="${it.id}" style="position:relative;aspect-ratio:1/1;border-radius:7px;padding:3px;background:radial-gradient(circle at 50% 42%, ${it.rarity}aa 0%, #17120c 82%);border:1.5px solid ${isSel ? '#ffe28a' : 'rgba(201,161,75,0.42)'};box-shadow:${isSel ? '0 0 9px rgba(255,226,138,0.6)' : 'none'};cursor:pointer;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+          <div style="width:72%;height:72%;display:flex;align-items:center;justify-content:center;">${getSvg(it.id)}</div>
+          <span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:0.6rem;font-weight:900;color:#ffe66b;text-shadow:0 1px 3px #000,0 0 4px #000;pointer-events:none;">${it.val || ''}</span>
+          <span style="position:absolute;bottom:2px;right:4px;font-size:0.62rem;font-weight:900;color:#ffffff;text-shadow:0 1px 2px #000;">${_bagMode === 'shop' ? fmt(it.price) : fmt(it.count)}</span>
         </button>`;
-      }).join('') +
-      `</div>`;
+    }).join('') : `<div style="grid-column:1/-1;text-align:center;color:#bfa87a;padding:18px;font-size:0.74rem;">لا توجد أغراض مطابقة</div>`;
 
-    const detailHtml = `<div style="background:linear-gradient(180deg,rgba(48,36,20,0.96),rgba(22,16,9,0.98));border:1.5px solid ${sel.rarity};border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;">
-      <div style="width:54px;height:54px;flex:0 0 54px;border-radius:10px;border:1.5px solid ${sel.rarity};background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;">${BAG_SVG_ICONS[sel.id] || ''}</div>
-      <div style="flex:1;min-width:0;">
-        <div style="font-weight:900;font-size:0.84rem;color:#ffe6a1;">${sel.name} <span style="font-size:0.68rem;color:#9de8c5;">(×${fmt(sel.count)})</span></div>
-        <div style="font-size:0.68rem;color:#dccaa6;margin-top:2px;line-height:1.35;">${sel.desc}</div>
-        <button type="button" id="bag-sel-act" class="btn-gold" style="margin-top:6px;padding:5px 14px;font-size:0.74rem;">${sel.actLabel}</button>
+    const tabs = [['all','الكل'],['res','موارد'],['war','حرب'],['gains','مكاسب']];
+
+    openModal('bag', `أغراض · <span style="background:linear-gradient(180deg,#257c3a,#134d21);border:1px solid #d4b155;border-radius:99px;padding:1px 9px;font-size:0.72rem;color:#ffe680;">💰 ${fmt(state.res.gold || 0)}</span>`, `
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;border:1px solid #b58d3f;border-radius:8px;overflow:hidden;">
+          <button type="button" id="bag-mode-shop" style="padding:7px;font-size:0.76rem;font-weight:900;border:none;cursor:pointer;background:${_bagMode === 'shop' ? 'linear-gradient(180deg,#c9983c,#855a14)' : '#1e160d'};color:${_bagMode === 'shop' ? '#1c1000' : '#cbb68b'};">المتجر</button>
+          <button type="button" id="bag-mode-my" style="padding:7px;font-size:0.76rem;font-weight:900;border:none;cursor:pointer;background:${_bagMode === 'my' ? 'linear-gradient(180deg,#c9983c,#855a14)' : '#1e160d'};color:${_bagMode === 'my' ? '#1c1000' : '#cbb68b'};">أغراضي</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;border-bottom:1.5px solid #c9a14b;padding-bottom:5px;">
+          ${tabs.map(([k, lbl]) => `<button type="button" data-bag-tab="${k}" style="padding:5px 2px;font-size:0.7rem;font-weight:900;border-radius:6px;border:none;cursor:pointer;background:${currentBagTab === k ? 'rgba(201,161,75,0.28)' : 'transparent'};color:${currentBagTab === k ? '#ffe68c' : '#cbb68b'};">${lbl}</button>`).join('')}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;">${gridHtml}</div>
+        ${sel ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(28,20,11,0.96);border:1px solid #c9a14b;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:0.74rem;font-weight:900;color:#ffe4a1;">${sel.name}</div>
+              <div style="font-size:0.62rem;color:#c9b58d;">${sel.desc}</div>
+            </div>
+            ${sel.actLabel ? `<button type="button" id="bag-sel-act" class="btn-emerald" style="padding:6px 10px;font-size:0.66rem;white-space:nowrap;">${sel.actLabel}</button>` : ''}
+          </div>` : ''}
+
       </div>
-    </div>`;
+    `);
 
-    openModal('bag', 'الحقيبة والأدوات', tabsHtml + gridHtml + detailHtml);
+    document.getElementById('bag-mode-my').onclick = () => { _bagMode = 'my'; openBagModal(currentBagTab); };
+    document.getElementById('bag-mode-shop').onclick = () => { _bagMode = 'shop'; openBagModal(currentBagTab); };
     modalBody.querySelectorAll('[data-bag-tab]').forEach(b => {
       b.onclick = () => openBagModal(b.dataset.bagTab);
     });
@@ -11662,6 +12012,7 @@
     });
     const actBtn = document.getElementById('bag-sel-act');
     if (actBtn) actBtn.onclick = () => { if (sel && sel.action) sel.action(); };
+
   }
 
   const ALLIANCE_SCIENCES = [
@@ -13370,9 +13721,7 @@
         <div class="card" style="border-color:${warOpen ? '#5df0b8' : 'rgba(224,91,79,0.55)'};">
           <div class="card-row">
             <strong>${getPalaceWarStatusText()}</strong>
-            <button id="btn-toggle-war" class="${warOpen ? 'btn-crimson' : 'btn-gold'}" style="padding:5px 10px;font-size:0.75rem;">
-              ${m.forceOpen ? 'إنهاء التجربة' : '⚡ فتح الآن (تجربة)'}
-            </button>
+
           </div>
           <div style="font-size:0.77rem;color:var(--text-muted);margin-top:4px;">الموعد الأسبوعي: ${PALACE_WAR_SCHEDULE_LABEL}</div>
         </div>
@@ -13435,7 +13784,7 @@
               <div style="width:${totalPct}%;height:100%;background:linear-gradient(90deg,#2ea87d,#5df0b8);"></div>
             </div>
           </div>
-          ${isMine && !m.sultanCrowned && warOpen ? `<button id="btn-fast-hold" class="btn-sapphire" style="padding:6px;font-size:0.78rem;">⏩ +15 دقيقة (تسريع تجربة التتويج)</button>` : ''}
+          
         </div>
 
         <div style="display:flex;gap:8px;">
@@ -13476,7 +13825,7 @@
       });
       const bPMH = document.getElementById('btn-pick-march-heroes');
       if (bPMH) bPMH.onclick = () => openHeroTriadPicker('march', () => openNodeModal(n.id));
-      document.getElementById('btn-toggle-war').onclick = () => {
+      const _btw = document.getElementById('btn-toggle-war'); if (_btw) _btw.onclick = () => {
         m.forceOpen = !m.forceOpen;
         SFX.horn();
         toast(m.forceOpen ? '🔥 تم فتح حرب القصر الملكي الآن!' : '🔒 تم إغلاق وضع التجربة والعودة للجدول الأسبوعي.');
@@ -13714,14 +14063,127 @@
   const ONLINE_PID_KEY = 'majd_player_id_v1';
   // يمكنك لصق رابط Firebase Realtime Database هنا قبل رفع اللعبة ليعمل مع كل الأصدقاء تلقائياً:
   const DEFAULT_FIREBASE_DB_URL = 'https://majd-salatin-default-rtdb.firebaseio.com';
-  const DEFAULT_ADMIN_PIN = '2026';
+  const DEFAULT_ADMIN_PIN = '111997';
+
+
+  // ===== MULTI-SERVER SYSTEM (فتح والتبديل بين السيرفرات) =====
+  const ACTIVE_SERVER_KEY = 'majd_active_server_id';
+  function getActiveServerId() {
+    try { return localStorage.getItem(ACTIVE_SERVER_KEY) || 's1'; } catch (e) { return 's1'; }
+  }
+  function getServerBaseUrl() {
+    const cfg = getOnlineCfg();
+    if (!cfg || !cfg.dbUrl) return '';
+    const sid = getActiveServerId();
+    return sid === 's1' ? cfg.dbUrl : `${cfg.dbUrl}/servers/${encodeURIComponent(sid)}`;
+  }
+  function getServerSaveKey() {
+    const sid = getActiveServerId();
+    return sid === 's1' ? SAVE_KEY : `${SAVE_KEY}_${sid}`;
+  }
+
+  async function openServerSelectorModal() {
+    const cfg = getOnlineCfg();
+    const curId = getActiveServerId();
+    const castleLv = state.buildings?.palace?.lv || 1;
+    const canSwitch = castleLv < 6;
+    let servers = [{ id: 's1', name: 'سيرفر 1 — المجد', createdAt: 0 }];
+    try {
+      if (cfg && cfg.dbUrl) {
+        const r = await fetch(`${cfg.dbUrl}/servers_meta.json`);
+        if (r.ok) {
+          const data = await r.json();
+          if (data && typeof data === 'object') {
+            Object.values(data).forEach(sv => {
+              if (sv && sv.id && sv.id !== 's1' && !servers.some(x => x.id === sv.id)) servers.push(sv);
+            });
+          }
+        }
+      }
+    } catch (e) {}
+
+    const listHtml = servers.map(sv => {
+      const active = sv.id === curId;
+      const disabled = active || !canSwitch;
+      const btnLabel = active ? '✓ نشط' : (!canSwitch ? '🔒 مقفل (م6+)' : 'دخول');
+      return `
+        <div class="card card-row" style="margin-bottom:6px;border:1.3px solid ${active ? '#6be89c' : (canSwitch ? '#c9a14b' : '#5e4b38')};opacity:${disabled && !active ? '0.68' : '1'};">
+          <div>
+            <div style="font-size:0.78rem;font-weight:900;color:#ffe28a;">🌐 ${sv.name}</div>
+            <div style="font-size:0.62rem;color:#c9b58d;">معرّف: ${sv.id}${active ? ' · متصل حالياً' : ''}</div>
+          </div>
+          <button type="button" data-pick-srv="${sv.id}" class="${active ? 'btn-emerald' : (canSwitch ? 'btn-gold' : 'btn-dark')}" style="padding:5px 10px;font-size:0.66rem;" ${disabled ? 'disabled' : ''}>${btnLabel}</button>
+        </div>`;
+    }).join('');
+
+    openModal('servers', '🌐 السيرفرات المتاحة', `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="padding:7px 9px;border-radius:8px;background:${canSwitch ? 'rgba(46,125,85,0.2)' : 'rgba(130,38,32,0.28)'};border:1px solid ${canSwitch ? '#6be89c' : '#d9534f'};font-size:0.68rem;color:${canSwitch ? '#a8f7c8' : '#ffb3ab'};">
+          ${canSwitch
+            ? `🏰 مستوى قلعتك الحالي: <b>${castleLv}</b> — يمكنك الانتقال لسيرفر آخر قبل وصول قلعتك للمستوى <b>6</b>.`
+            : `🔒 مستوى قلعتك الحالي: <b>${castleLv}</b> — لا يمكنك التنقل إلى أي سيرفر آخر بعد وصول القلعة للمستوى <b>6</b>!`}
+        </div>
+        <div>${listHtml}</div>
+        <button type="button" id="srv-back-set" class="btn-dark btn-block" style="font-size:0.7rem;">← رجوع للإعدادات</button>
+      </div>
+    `);
+
+    modalBody.querySelectorAll('[data-pick-srv]').forEach(btn => {
+      btn.onclick = () => {
+        if ((state.buildings?.palace?.lv || 1) >= 6) {
+          toast('🚫 لا يمكنك التنقل إلى سيرفر آخر بعد وصول قلعتك للمستوى 6!');
+          return;
+        }
+        const sid = btn.dataset.pickSrv;
+        localStorage.setItem(ACTIVE_SERVER_KEY, sid);
+        toast(`🌐 جارٍ الانتقال إلى السيرفر ${sid}...`);
+        setTimeout(() => location.reload(), 450);
+      };
+    });
+    const bk = document.getElementById('srv-back-set');
+    if (bk) bk.onclick = () => openSettingsModal();
+  }
+
+  async function adminOpenNewServerPrompt() {
+    const cfg = getOnlineCfg();
+    const nm = prompt('اكتب اسم السيرفر الجديد:', 'سيرفر 2 — الفتح');
+    if (!nm || !nm.trim()) return;
+    let count = 1;
+    try {
+      if (cfg?.dbUrl) {
+        const r = await fetch(`${cfg.dbUrl}/servers_meta.json`);
+        if (r.ok) {
+          const d = await r.json();
+          if (d && typeof d === 'object') count = Object.keys(d).length + 1;
+        }
+      }
+    } catch (e) {}
+    const newId = 's' + (count + 1) + '_' + Math.floor(100 + Math.random() * 899);
+    const svObj = { id: newId, name: nm.trim().slice(0, 28), createdAt: Date.now() };
+    if (cfg && cfg.dbUrl) {
+      try {
+        await fetch(`${cfg.dbUrl}/servers_meta/${encodeURIComponent(newId)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(svObj)
+        });
+        await fetch(`${cfg.dbUrl}/servers/${encodeURIComponent(newId)}/server/nextLordNum.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: '1'
+        });
+      } catch (e) {}
+    }
+    SFX.horn();
+    toast(`🚀 تم فتح "${svObj.name}" (${newId}) بنجاح!`);
+  }
 
   function getOnlineCfg() {
     try {
       const saved = JSON.parse(localStorage.getItem(ONLINE_CFG_KEY) || '{}');
       return {
         dbUrl: (saved.dbUrl || DEFAULT_FIREBASE_DB_URL || '').replace(/\/+$/, ''),
-        adminPin: saved.adminPin || DEFAULT_ADMIN_PIN
+        adminPin: (saved.adminPin && saved.adminPin !== '2026') ? saved.adminPin : DEFAULT_ADMIN_PIN
       };
     } catch (e) {
       return { dbUrl: DEFAULT_FIREBASE_DB_URL, adminPin: DEFAULT_ADMIN_PIN };
@@ -13755,7 +14217,10 @@
       name: state.lordName || state.name || 'الأمير',
       tag: state.allianceTag || 'ARAB',
       lv: state.buildings?.palace?.lv || 1,
-      power: calcTroopsPower(state.troops || {}) + (state.buildings?.palace?.lv || 1) * 500,
+      palaceLv: state.buildings?.palace?.lv || 1,
+      lordLv: state.lord?.lv || 1,
+      kills: Math.round(state.stats?.enemyKilled || state.stats?.kills || 0),
+      power: getPlayerPower(),
       x: (getPlayerNode()?.x ?? 0), y: (getPlayerNode()?.y ?? 0),
       mapX: (getPlayerNode()?.x ?? 0), mapY: (getPlayerNode()?.y ?? 0),
       updatedAt: Date.now()
@@ -13901,7 +14366,7 @@
         Object.assign(state, cloud.state);
         state._lastSavedAt = cloudTs;
         ensureLordState(state);
-        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        localStorage.setItem(getServerSaveKey(), JSON.stringify(state));
         if (typeof updateHUD === 'function') updateHUD();
         if (typeof toast === 'function') toast('☁️ تم استعادة آخر تقدم محفوظ تلقائياً!');
       }
@@ -13970,7 +14435,7 @@
           <div style="font-size:0.78rem;color:#ffe49c;">أدخل الرقم السري للإدارة للتحكم في السيرفر واللاعبين:</div>
           <input id="inp-admin-pin" type="password" inputmode="numeric" placeholder="****" style="padding:10px;border-radius:8px;background:#140f09;border:1.5px solid #d9a946;color:#fff;font-size:1.1rem;text-align:center;letter-spacing:4px;">
           <button id="btn-admin-unlock" class="btn-gold btn-block">🔓 فتح لوحة التحكم</button>
-          <div style="font-size:0.65rem;color:#a89678;">الرقم السري الافتراضي للتجربة: <b>2026</b> (يمكنك تغييره من الداخل)</div>
+          <div style="font-size:0.65rem;color:#a89678;">الرقم السري الافتراضي للتجربة: <b>111997</b> (يمكنك تغييره من الداخل)</div>
         </div>
       `);
       document.getElementById('btn-admin-unlock').onclick = () => {
@@ -14040,6 +14505,16 @@
         </div>
         <button id="adm-hero-grant" class="btn-gold" style="font-size:0.72rem;padding:6px;">🎁 إرسال البطل للهدف المحدد فوق</button>
         <button id="adm-clear-players" class="btn-crimson" style="font-size:0.72rem;padding:6px;margin-top:4px;">🧹 مسح قلاع التجربة القديمة من الخريطة والسيرفر</button>
+      <button type="button" id="adm-reset-server-all" class="btn-crimson" style="width:100%;font-size:0.72rem;padding:6px;margin-top:4px;">🔥 تصفير السيرفر بالكامل (الكل م1 + بدون تحالفات)</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px;">
+        <button type="button" id="adm-self-gold" class="btn-gold" style="font-size:0.64rem;padding:5px;">+50,000 💰 لنفسي</button>
+        <button type="button" id="adm-self-res" class="btn-emerald" style="font-size:0.64rem;padding:5px;">+500K كل مورد</button>
+        <button type="button" id="adm-self-lord" class="btn-gold" style="font-size:0.64rem;padding:5px;">⬆️ رفع أميري +1</button>
+        <button type="button" id="adm-self-castle" class="btn-gold" style="font-size:0.64rem;padding:5px;">⬆️ رفع قلعتي +1</button>
+        <button type="button" id="adm-self-army" class="btn-emerald" style="font-size:0.64rem;padding:5px;">+10,000 من كل جندي</button>
+        <button type="button" id="adm-wipe-aucs" class="btn-crimson" style="font-size:0.64rem;padding:5px;">🗑️ مسح المزادات</button>
+        <button type="button" id="adm-new-server" class="btn-gold" style="grid-column:1/-1;font-size:0.68rem;padding:6px;">🚀 فتح سيرفر جديد (الإدارة فقط)</button>
+      </div>
       </div>
 <div class="card" style="display:flex;gap:6px;align-items:center;">
         <input id="adm-new-pin" type="password" inputmode="numeric" placeholder="رقم سري جديد للأدمن" style="flex:1;padding:6px;border-radius:6px;background:#140e08;border:1px solid #8e6c36;color:#fff;font-size:0.72rem;">
@@ -14154,8 +14629,39 @@
       onlinePlayersCache = {};
       saveGame();
       toast('🧹 تم مسح جميع القلاع القديمة والوهمية من الخريطة والسيرفر!');
-      openAdminPanelModal();
     };
+    const _rsBtn = document.getElementById('adm-reset-server-all');
+    if (_rsBtn) _rsBtn.onclick = async () => {
+      if (!confirm('تأكيد نهائي: سيتم تصفير جميع اللاعبين إلى المستوى 1 وحذف جميع التحالفات والمزادات وإرجاع العداد إلى لورد 1!')) return;
+      const cfg = getOnlineCfg();
+      if (cfg && cfg.dbUrl) {
+        try {
+          await Promise.all([
+            fetch(`${cfg.dbUrl}/players.json`, { method: 'DELETE' }),
+            fetch(`${cfg.dbUrl}/saves.json`, { method: 'DELETE' }),
+            fetch(`${cfg.dbUrl}/alliances.json`, { method: 'DELETE' }),
+            fetch(`${cfg.dbUrl}/auctions.json`, { method: 'DELETE' }),
+            fetch(`${cfg.dbUrl}/server/nextLordNum.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '1' }),
+            fetch(`${cfg.dbUrl}/server/palaceWarOpen.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: 'false' })
+          ]);
+        } catch (e) {}
+      }
+      localStorage.removeItem('majd_last_lord_num');
+      state = createInitialState('لورد 1');
+      state.lordName = 'لورد 1'; state.name = 'لورد 1';
+      state.hasAlliance = false; state.allianceTag = '';
+      if (typeof syncHourlyWorldSpawns === 'function') syncHourlyWorldSpawns(true, true);
+      saveGame(); updateHUD(); closeModal();
+      toast('🔥 تم تصفير السيرفر بالكامل! الكل يبدأ من المستوى 1 وبدون تحالف.');
+    };
+    const _sg = document.getElementById('adm-self-gold'); if (_sg) _sg.onclick = () => { state.res.gold = (state.res.gold||0)+50000; saveGame(); updateHUD(); toast('✅ +50,000 ذهب!'); };
+    const _sr = document.getElementById('adm-self-res'); if (_sr) _sr.onclick = () => { ['food','wood','stone','silver'].forEach(k => state.res[k]=(state.res[k]||0)+500000); saveGame(); updateHUD(); toast('✅ +500,000 من كل مورد!'); };
+    const _sl = document.getElementById('adm-self-lord'); if (_sl) _sl.onclick = () => { const ld = ensureLordState(); if (ld.lv < 80) { ld.lv++; syncLordSkillPoints(state); saveGame(); updateHUD(); toast(`👑 أصبح مستوى أميرك ${ld.lv}!`); } };
+    const _sc = document.getElementById('adm-self-castle'); if (_sc) _sc.onclick = () => { if (state.buildings.palace.lv < 30) { state.buildings.palace.lv++; saveGame(); updateHUD(); toast(`🏰 أصبح مستوى قلعتك ${state.buildings.palace.lv}!`); } };
+    const _sa = document.getElementById('adm-self-army'); if (_sa) _sa.onclick = () => { ['infantry','archer','cavalry','siege'].forEach(k => state.troops[k]=(state.troops[k]||0)+10000); saveGame(); updateHUD(); toast('✅ +10,000 من كل نوع جندي!'); };
+    const _ns = document.getElementById('adm-new-server'); if (_ns) _ns.onclick = () => adminOpenNewServerPrompt();
+    const _wa = document.getElementById('adm-wipe-aucs'); if (_wa) _wa.onclick = async () => { state.auctions = []; const cfg = getOnlineCfg(); if (cfg?.dbUrl) try { await fetch(`${cfg.dbUrl}/auctions.json`, { method: 'DELETE' }); } catch(e){} saveGame(); toast('🗑️ تم مسح جميع المزادات!'); };
+    
     const _admGrantBtn = document.getElementById('adm-hero-grant');
     if (_admGrantBtn) _admGrantBtn.onclick = async () => {
       const hid = document.getElementById('adm-hero-sel').value;
@@ -14179,10 +14685,11 @@
   }
 
   function openSettingsModal() {
-    openModal('settings', '⚙️ إعدادات المملكة (v2.5)', `
+    openModal('settings', '⚙️ إعدادات المملكة (v2.6)', `
       <div class="card" style="display:flex;flex-direction:column;gap:8px;">
         <button id="btn-open-admin" class="btn-gold btn-block">👑 لوحة تحكم الأدمن (المتحكم)</button>
         <button id="btn-open-online" class="btn-sapphire btn-block">🌐 ربط السيرفر الأونلاين (Firebase)</button>
+        <button id="btn-open-servers" class="btn-emerald btn-block">🌐 السيرفرات (قبل مستوى 6)</button>
         <button id="btn-set-mute" class="btn-dark btn-block">${SFX.muted ? '🔇 تشغيل الصوت' : '🔊 كتم الصوت'}</button>
         <div style="font-size:0.7rem;color:#8ff5cd;text-align:center;padding:4px 0;">✅ الحفظ التلقائي مفعّل كل ثانية</div>
       </div>
@@ -14192,6 +14699,7 @@
     `);
     document.getElementById('btn-open-admin').onclick = () => openAdminPanelModal();
     document.getElementById('btn-open-online').onclick = () => openOnlineSetupModal();
+    const _srvBtn = document.getElementById('btn-open-servers'); if (_srvBtn) _srvBtn.onclick = () => openServerSelectorModal();
     const _bMute = document.getElementById('btn-set-mute'); if (_bMute) _bMute.onclick = () => { SFX.muted = !SFX.muted; openSettingsModal(); toast(SFX.muted ? '🔇 تم كتم الصوت' : '🔊 تم تشغيل الصوت'); };
     const _bsn = document.getElementById('btn-save-now'); if (_bsn) _bsn.onclick = () => { saveGame(); toast('💾 تم حفظ مملكتك بنجاح!'); };
     const _brg = document.getElementById('btn-reset-game'); if (_brg) _brg.onclick = () => {
